@@ -20,8 +20,6 @@ jobs:
     uses: gojiplus/py-canon/.github/workflows/reusable-ci.yml@e80fe3196b42652ecedf974c58be67b12a6ac74d # v1
     with:
       wheel-import: queue_shift
-      python-versions: '["3.11", "3.12", "3.13", "3.14"]'
-
   research:
     runs-on: ubuntu-latest
     timeout-minutes: 30
