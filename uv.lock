@@ -781,32 +781,32 @@ test = [
 
 [package.metadata]
 requires-dist = [
-    { name = "matplotlib", marker = "extra == 'experiments'", specifier = ">=3.9" },
-    { name = "numpy", specifier = ">=2.0" },
-    { name = "pandas", marker = "extra == 'experiments'", specifier = ">=2.2" },
-    { name = "scikit-learn", marker = "extra == 'experiments'", specifier = ">=1.5" },
-    { name = "scipy", specifier = ">=1.13" },
+    { name = "matplotlib", marker = "extra == 'experiments'", specifier = ">=3.9.2" },
+    { name = "numpy", specifier = ">=2.1.0" },
+    { name = "pandas", marker = "extra == 'experiments'", specifier = ">=2.2.3" },
+    { name = "scikit-learn", marker = "extra == 'experiments'", specifier = ">=1.5.2" },
+    { name = "scipy", specifier = ">=1.14.1" },
 ]
 provides-extras = ["experiments"]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "matplotlib", specifier = ">=3.9" },
-    { name = "pandas", specifier = ">=2.2" },
+    { name = "matplotlib", specifier = ">=3.9.2" },
+    { name = "pandas", specifier = ">=2.2.3" },
     { name = "pre-commit", specifier = ">=4" },
     { name = "pypdf", specifier = ">=5" },
     { name = "pyright", specifier = ">=1.1.390" },
     { name = "pytest", specifier = ">=8" },
     { name = "pytest-cov", specifier = ">=6" },
     { name = "ruff", specifier = ">=0.16.1" },
-    { name = "scikit-learn", specifier = ">=1.5" },
+    { name = "scikit-learn", specifier = ">=1.5.2" },
 ]
 test = [
-    { name = "matplotlib", specifier = ">=3.9" },
-    { name = "pandas", specifier = ">=2.2" },
+    { name = "matplotlib", specifier = ">=3.9.2" },
+    { name = "pandas", specifier = ">=2.2.3" },
     { name = "pytest", specifier = ">=8" },
     { name = "pytest-cov", specifier = ">=6" },
-    { name = "scikit-learn", specifier = ">=1.5" },
+    { name = "scikit-learn", specifier = ">=1.5.2" },
 ]
 
 [[package]]
