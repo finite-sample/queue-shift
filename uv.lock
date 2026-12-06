@@ -781,7 +781,7 @@ test = [
 
 [package.metadata]
 requires-dist = [
-    { name = "matplotlib", marker = "extra == 'experiments'", specifier = ">=3.9.2" },
+    { name = "matplotlib", marker = "extra == 'experiments'", specifier = ">=3.10.7" },
     { name = "numpy", specifier = ">=2.1.0" },
     { name = "pandas", marker = "extra == 'experiments'", specifier = ">=2.2.3" },
     { name = "scikit-learn", marker = "extra == 'experiments'", specifier = ">=1.5.2" },
@@ -791,7 +791,7 @@ provides-extras = ["experiments"]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "matplotlib", specifier = ">=3.9.2" },
+    { name = "matplotlib", specifier = ">=3.10.7" },
     { name = "pandas", specifier = ">=2.2.3" },
     { name = "pre-commit", specifier = ">=4" },
     { name = "pypdf", specifier = ">=5" },
@@ -802,7 +802,7 @@ dev = [
     { name = "scikit-learn", specifier = ">=1.5.2" },
 ]
 test = [
-    { name = "matplotlib", specifier = ">=3.9.2" },
+    { name = "matplotlib", specifier = ">=3.10.7" },
     { name = "pandas", specifier = ">=2.2.3" },
     { name = "pytest", specifier = ">=8" },
     { name = "pytest-cov", specifier = ">=6" },

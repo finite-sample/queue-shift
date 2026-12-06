@@ -27,7 +27,7 @@ dependencies = [
 
 [project.optional-dependencies]
 experiments = [
-    "matplotlib>=3.9.2",
+    "matplotlib>=3.10.7",
     "pandas>=2.2.3",
     "scikit-learn>=1.5.2",
 ]
@@ -53,7 +53,7 @@ dev = [
     { include-group = "test" },
 ]
 test = [
-    "matplotlib>=3.9.2",
+    "matplotlib>=3.10.7",
     "pandas>=2.2.3",
     "pytest>=8",
     "pytest-cov>=6",
