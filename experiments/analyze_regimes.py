@@ -6,6 +6,7 @@ import argparse
 from pathlib import Path
 
 import matplotlib as mpl
+import matplotlib.pyplot as plt
 import pandas as pd
 
 from experiments.plot_style import (
@@ -18,8 +19,6 @@ from experiments.plot_style import (
 )
 
 mpl.use("Agg")
-import matplotlib.pyplot as plt
-
 apply_plot_style(mpl)
 
 SCENARIO_ORDER = ("stable", "confused_pair", "stale_priors", "specialist_queues")
@@ -298,7 +297,8 @@ def write_lock_table(lock: pd.DataFrame, path: Path) -> None:
     table = table.sort_values(["scenario", "regime"])
     rows = [
         f"{SCENARIO_LABELS[row.scenario]} & {REGIME_LABELS[row.regime]} & "
-        f"{row.update_pp:.2f} & {row.cost_pp:.2f} [{row.cost_pp - 1.96 * row.cost_se:.2f}, "
+        f"{row.update_pp:.2f} & {row.cost_pp:.2f} "
+        f"[{row.cost_pp - 1.96 * row.cost_se:.2f}, "
         f"{row.cost_pp + 1.96 * row.cost_se:.2f}] & {100 * row.kept_share:.0f} \\\\"
         for row in table.itertuples(index=False)
     ]

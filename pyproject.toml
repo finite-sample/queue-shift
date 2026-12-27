@@ -90,7 +90,6 @@ convention = "google"
 "tests/**" = ["S101", "D", "ARG", "SLF"]
 "experiments/**" = ["T201"]
 "experiments/tests/**" = ["S101", "D", "ARG", "SLF"]
-"experiments/analyze_*.py" = ["E501"]
 
 [tool.pyright]
 include = ["src"]

@@ -6,14 +6,13 @@ import argparse
 from pathlib import Path
 
 import matplotlib as mpl
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
 from experiments.plot_style import BLUE, GRAY, GREEN, LIGHT_GRAY, apply_plot_style
 
 mpl.use("Agg")
-import matplotlib.pyplot as plt
-
 apply_plot_style(mpl)
 
 
@@ -94,20 +93,40 @@ def write_table(summary: pd.DataFrame, path: Path) -> None:
         [
             r"\begin{table}[H]",
             r"\centering",
-            r"\caption{NFR interpolation versus exact assignment at matched constraints}",
+            (
+                r"\caption{NFR interpolation versus exact assignment at matched "
+                r"constraints}"
+            ),
             r"\label{tab:stable-update}",
             r"\small",
             r"\begin{tabular}{rrrrrrrr}",
             r"\toprule",
-            r" & Queue & \multicolumn{3}{c}{NFR (\%)} & \multicolumn{3}{c}{Accuracy (\%)} \\",
+            (
+                r" & Queue & \multicolumn{3}{c}{NFR (\%)} & "
+                r"\multicolumn{3}{c}{Accuracy (\%)} \\"
+            ),
             r"\cmidrule(lr){3-5}\cmidrule(lr){6-8}",
-            r"$\alpha$ & shift (\%) & Interp. & QS & QS+flips & Interp. & QS & QS+flips \\",
+            (
+                r"$\alpha$ & shift (\%) & Interp. & QS & QS+flips & Interp. & QS & "
+                r"QS+flips \\"
+            ),
             r"\midrule",
             *rows,
             r"\bottomrule",
             r"\end{tabular}",
             r"\begin{minipage}{0.94\linewidth}",
-            r"\footnotesize\emph{Note:} The data-generating process is fixed across release and planning samples. The candidate observes an additional independent signal and is deployed only after beating the incumbent on an independent out-of-sample release set. Each row compares probability interpolation (Interp.) with exact assignment under the candidate posterior at the interpolation point's queue shift (QS), and at both its queue shift and its expected negative flips (QS+flips). Results average 1,000 planning batches from 200 accepted updates. Accuracy and NFR use labels revealed only after every assignment is fixed.",
+            (
+                r"\footnotesize\emph{Note:} The data-generating process is fixed "
+                r"across release and planning samples. The candidate observes an "
+                r"additional independent signal and is deployed only after beating "
+                r"the incumbent on an independent out-of-sample release set. Each "
+                r"row compares probability interpolation (Interp.) with exact "
+                r"assignment under the candidate posterior at the interpolation "
+                r"point's queue shift (QS), and at both its queue shift and its "
+                r"expected negative flips (QS+flips). Results average 1,000 "
+                r"planning batches from 200 accepted updates. Accuracy and NFR use "
+                r"labels revealed only after every assignment is fixed."
+            ),
             r"\end{minipage}",
             r"\end{table}",
             "",
@@ -188,19 +207,21 @@ def write_macros(release: pd.DataFrame, summary: pd.DataFrame, path: Path) -> No
     zero = summary.loc[summary["alpha"] == 0].iloc[0]
     midpoint = summary.loc[summary["alpha"] == 0.5].iloc[0]
     low = summary.loc[np.isclose(summary["alpha"], 0.2)].iloc[0]
-    content = "\n".join(
-        [
-            f"\\newcommand{{\\ReleaseAcceptance}}{{{100 * release['accepted'].mean():.0f}\\%}}",
-            f"\\newcommand{{\\ReleaseGain}}{{{release.loc[release['accepted'], 'accuracy_gain_pp'].mean():.2f}}}",
-            f"\\newcommand{{\\ZeroMoveGain}}{{{zero.realized_gain_pp:.2f}}}",
-            f"\\newcommand{{\\MidMoveShare}}{{{100 * midpoint.mean_move_share:.2f}\\%}}",
-            f"\\newcommand{{\\MidOperationalGain}}{{{midpoint.realized_gain_pp:.2f}}}",
-            f"\\newcommand{{\\ZeroMoveOperationalNFR}}{{{100 * zero.operational_nfr:.1f}\\%}}",
-            f"\\newcommand{{\\LowAlphaJointGain}}{{{low.joint_realized_gain_pp:.2f}}}",
-            f"\\newcommand{{\\LowAlphaJointNFR}}{{{100 * low.joint_nfr:.1f}\\%}}",
-            f"\\newcommand{{\\LowAlphaInterpNFR}}{{{100 * low.mean_nfr:.1f}\\%}}",
-            "",
-        ]
+    accepted = release["accepted"]
+    gain = release.loc[accepted, "accuracy_gain_pp"].mean()
+    values = {
+        "ReleaseAcceptance": f"{100 * accepted.mean():.0f}\\%",
+        "ReleaseGain": f"{gain:.2f}",
+        "ZeroMoveGain": f"{zero.realized_gain_pp:.2f}",
+        "MidMoveShare": f"{100 * midpoint.mean_move_share:.2f}\\%",
+        "MidOperationalGain": f"{midpoint.realized_gain_pp:.2f}",
+        "ZeroMoveOperationalNFR": f"{100 * zero.operational_nfr:.1f}\\%",
+        "LowAlphaJointGain": f"{low.joint_realized_gain_pp:.2f}",
+        "LowAlphaJointNFR": f"{100 * low.joint_nfr:.1f}\\%",
+        "LowAlphaInterpNFR": f"{100 * low.mean_nfr:.1f}\\%",
+    }
+    content = "".join(
+        f"\\newcommand{{\\{name}}}{{{value}}}\n" for name, value in values.items()
     )
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(content, encoding="utf-8")

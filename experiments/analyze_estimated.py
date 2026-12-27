@@ -6,14 +6,13 @@ import argparse
 from pathlib import Path
 
 import matplotlib as mpl
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
 from experiments.plot_style import BLUE, LIGHT_GRAY, ORANGE, apply_plot_style
 
 mpl.use("Agg")
-import matplotlib.pyplot as plt
-
 apply_plot_style(mpl)
 
 
@@ -141,14 +140,15 @@ def write_table(summary: pd.DataFrame, path: Path) -> None:
             r"\begin{minipage}{0.96\linewidth}",
             (
                 r"\footnotesize\emph{Note:} Multinomial logistic models are "
-                r"estimated on historical samples and released only after the candidate "
-                r"wins on an independent labeled sample. Each row compares exact "
-                r"assignment with probability interpolation at the same realized queue "
-                r"shift (QS), and at both its queue shift and its expected negative flips "
-                r"(QS+flips). True gain uses the simulation's conditional "
-                r"probabilities and is unavailable in applications. Results average four planning batches "
-                r"within each independently trained accepted update before averaging "
-                r"across updates."
+                r"estimated on historical samples and released only after the "
+                r"candidate wins on an independent labeled sample. Each row "
+                r"compares exact assignment with probability interpolation at the "
+                r"same realized queue shift (QS), and at both its queue shift and "
+                r"its expected negative flips (QS+flips). True gain uses the "
+                r"simulation's conditional probabilities and is unavailable in "
+                r"applications. Results average four planning batches within each "
+                r"independently trained accepted update before averaging across "
+                r"updates."
             ),
             r"\end{minipage}",
             r"\end{table}",
