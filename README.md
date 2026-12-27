@@ -25,8 +25,8 @@ uv sync --locked --all-groups --all-extras
 ```
 
 The figures use Matplotlib. The lockfile pins [Pillow’s upstream fix](https://github.com/python-pillow/Pillow/commit/f1d7ae17507a9131ee5f7599dd045a6ef4d40e08)
-for a bug in the released version. Building it requires a C compiler and the
-[libjpeg and zlib development files](https://pillow.readthedocs.io/en/stable/installation/building-from-source.html).
+for a bug in the released version. The build uses a C compiler and
+[zlib development files](https://pillow.readthedocs.io/en/stable/installation/building-from-source.html).
 
 ## Use the solver
 

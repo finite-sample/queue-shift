@@ -61,6 +61,10 @@ test = [
     "scikit-learn>=1.7.1",
 ]
 
+[tool.uv.config-settings-package]
+# The paper writes vector PDFs. Its build needs no JPEG codec.
+pillow = { jpeg = "disable" }
+
 [tool.uv.sources]
 # Matplotlib needs Pillow. Use the upstream fix for GHSA-rr9w-vmjp-9cg9
 # until a patched wheel is available on PyPI.
