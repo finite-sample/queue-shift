@@ -30,15 +30,13 @@ accuracy and the distribution of work. Backward-compatibility methods count nega
 do not identify how much work must move between queues. I define queue shift as half the $L_1$
 distance between incumbent and proposed queue totals, and choose the batch assignment that
 maximizes candidate-model probability subject to budgets on queue shift and on expected negative
-flips. Without the flip budget, or with a flip penalty, the problem is a minimum-cost flow with an
-integral optimum; with a hard flip budget it is a small integer program. At the queue shift and
-expected flips of any comparison assignment, including any point on a negative-flip-rate
-interpolation path, the solution has at least the comparison's expected accuracy under the
-candidate's probabilities. The flow optimum is also a per-queue price rule, which links the method
-to online allocation and gives the natural low-cost alternative. Simulations then map where the
-constraint matters. Holding queue totals fixed costs little when an update mostly reorders cases
-and a great deal when it moves real volume between queues. Learned prices nearly match exact
-assignment in accuracy but miss the movement budget in most batches.
+flips. With equal costs per additional case and no hard flip budget, the problem is a
+minimum-cost flow with an integral optimum. A hard flip budget or unequal queue costs gives an
+integer program. At the queue shift and expected flips of any comparison assignment, the optimum
+has at least the comparison's score under the candidate's probabilities. This implies a gain or
+tie in conditional expected accuracy if those probabilities are correct. I show how to calculate
+the cost of holding queue totals fixed on a given batch and how to compare routing rules on an
+organization's own history.
 \end{abstract}
 
 \section{The operational problem}
@@ -120,20 +118,18 @@ budget $B$ and a flip budget $C$, Queue Shift solves
 Setting $C=\infty$ gives the movement-only problem. The dominance result and error bounds
 below hold with the priced workload shift $\shift_c$ in place of $\shift$; the queue-price result
 needs the flow form. Equal prices keep that form, with the overflow
-capacity $B/c$; unequal prices turn the movement budget into a weighted side constraint, solved,
+capacity $\lfloor B/c\rfloor$ for $c>0$ (zero cost leaves movement unrestricted); unequal prices turn the movement budget into a weighted side constraint, solved,
 like the flip budget, as an exact integer program.
 
 The movement-only problem is a minimum-cost flow. A source sends one unit through each case node.
 Every case connects to every queue with cost $1-p_{ik}$. Queue $k$ sends up to $m_k$ units directly
 to the sink at no movement cost. Additional units pass through one shared overflow node, whose edge
-to the sink has capacity $B$. Integer supplies and capacities imply an integral optimum, so the
+to the sink has capacity $\lfloor B\rfloor$. Integer supplies and capacities imply an integral optimum, so the
 linear program assigns every case to exactly one queue. A flip penalty keeps this structure:
 maximizing $\valuefn_p(z)-\lambda F_w(z)/n$ only adds $\lambda w_i$ to the cost of every arc from
 case $i$ to a queue other than $a_i$. A hard flip budget does not. It adds one constraint that
 couples all cases, the linear relaxation can be fractional, and the problem must be solved as an
-integer program. With HiGHS at a zero optimality gap, a 300-case, 15-queue batch takes well under
-a second and a 2,000-case batch a few seconds; the penalty form solves the same 2,000-case batch in
-under a tenth of a second. The two forms agree where they meet. A penalty solution $z_\lambda$ is
+integer program. The time needed to solve it depends on the batch and the constraints. A penalty solution $z_\lambda$ is
 optimal for the hard problem at $C=F_w(z_\lambda)$, since any assignment with no more flip load and
 a higher score would also have a higher penalized objective.
 
@@ -174,10 +170,8 @@ feasible assignment satisfies both budgets.
 The proof is one line; the content is in what is matched. With $w_i=p_{i,a_i}$, Queue Shift moves
 no more work between queues, risks no more expected negative flips, and has no lower expected
 accuracy than the baseline, all under the candidate's probabilities. Matching movement alone, the
-special case $C=\infty$, drops the protection an NFR rule exists to provide. In the simulations
-below, the movement-only solution keeps at least \QSZeroNFRRawShareMin\% of the raw candidate's
-negative-flip rate even at zero movement. A comparison at matched movement alone is therefore not
-like for like.
+special case $C=\infty$, drops the protection an NFR rule exists to provide. A swap can change two correct
+decisions into errors while leaving both queue totals fixed.
 
 If $p_{ik}$ is the true conditional probability of class $k$, $\valuefn_p(z)$ is conditional
 expected accuracy and $F_w$ with $w_i=p_{i,a_i}$ is the conditional expected number of negative
@@ -194,9 +188,9 @@ the same error to both assignments, so
 The same argument bounds the flip budget's error. Each moved case $i$ contributes $q_{i,a_i}$
 rather than $p_{i,a_i}$ to the true expected flip load, so true expected negative flips exceed
 planned ones by at most $\sum_{i:z^*_i\neq a_i}|e_{i,a_i}|$. Neither bound can be computed in
-deployment, because $q$ is unobserved, and both are loose in our simulations. Their use is
+deployment, because $q$ is unobserved, and labeled outcomes are individual draws from it. Their use is
 diagnostic. Errors matter only on the cases the method moves, so the calibration worth checking
-is calibration on those cases. Replaying the solver on labeled history measures it directly.
+is calibration on those cases. On labeled history we can compare predicted and observed gains on those cases.
 
 \subsection{Queue prices}
 
@@ -212,32 +206,43 @@ penalized flow optimum assigns every case to a queue that maximizes
 
 \begin{proof}
 The prices are the optimal dual values (node potentials) of the queue nodes. Complementary
-slackness for minimum-cost flow requires every arc carrying flow to have zero reduced cost and
-every empty arc nonnegative reduced cost. For the arcs leaving case $i$, this is the stated
-maximization.
+slackness for minimum-cost flow gives zero reduced cost to every used case-to-queue
+arc and nonnegative reduced cost to every unused one. Here we can omit the redundant unit
+upper bounds on these arcs, since each case supplies one unit. Subtracting the case potential,
+which is common to all its arcs, gives the stated maximization.
 \end{proof}
 
-The optimum is thus a per-queue threshold rule: subtract a price from each queue's probability and
-take the best queue. The price falls on probabilities, not logits. Ties among the maximizing queues
-occur only for marginal cases; in our checks they never involve more than one case per queue. The
-solver returns these prices.
+The prices apply to the probabilities in the batch that determined them. A case may have
+several maximizing queues. Breaking ties independently can violate the budget. For example, if
+two cases have identical scores and each queue has one slot, sending both ties to the first
+queue breaks a zero-movement budget. Keep the joint assignment when the budget must hold.
 
 Two consequences follow. First, prices learned on history and then applied case by case are the
 natural low-cost competitor. This is the primal-dual approach to online allocation, which learns
 dual prices on early arrivals and uses them on later ones \citep{devanur2009adwords,agrawal2014online},
 and it is how a routing system that cannot wait for a batch would deploy Queue Shift. Second,
-learned prices carry no guarantee for a given batch. Prices fitted to one mix of cases move the
+learned prices carry no guarantee for a given batch. Prices fitted to one mix of cases can move the
 wrong amount of work when the next batch has a different mix. Section~\ref{sec:regimes} measures
 how much this matters.
 
-\section{When the constraint binds}
+\section{What does a staffing constraint cost?}
 \label{sec:regimes}
 
-The propositions hold for any scores. Whether they matter depends on how far the candidate's
-predicted queue mix is from the incumbent's, how much of that difference the organization can
-absorb, and whether assignments can wait for a batch. This section names the settings where these
-conditions arise and uses simulation to show how large the effects can be. The simulations
-illustrate mechanisms; they do not estimate magnitudes for any organization.
+Write $b_i$ for the raw candidate's highest-scoring queue and $z_i$ for the queue assigned under
+a staffing constraint. The cost in candidate score is
+\[
+  \valuefn_p(b)-\valuefn_p(z)
+  =\frac{1}{n}\sum_{i:z_i\ne b_i}(p_{i,b_i}-p_{i,z_i}).
+\]
+The number of cases moved tells us neither which cases will change nor how much the model
+prefers one queue to another.
+
+Consider two cases and two queues with one slot each. Both cases would go to the first queue.
+Their probabilities of belonging there are $0.95$ and $0.51$. Keeping both totals fixed sends
+the second case to the other queue. This saves one extra slot at a cost of
+$(0.51-0.49)/2=0.01$ in mean score. Change only the second probability to $0.94$ and the same
+slot costs $(0.94-0.06)/2=0.44$. Both calculations use the model's probabilities. Observed
+accuracy requires labels.
 
 \paragraph{Where queue totals are fixed in the short run.}
 Queue Shift is useful only when work routed to a queue must be handled by staff assigned to that
@@ -245,8 +250,8 @@ queue over the planning horizon. That describes support desks staffed by skill o
 moderation queues organized by policy area or language, insurance claims and fraud review tiers,
 and compliance alert review. In each, rosters are set days ahead and cross-training is partial. It
 does not describe a pool of interchangeable agents, where only total volume matters. Assignment
-must also be able to wait for a batch, such as an overnight backlog or a daily review queue. Live
-routing of one case at a time can use only the price rule of Proposition~2.
+must also be able to wait for a batch, such as an overnight backlog or a daily review queue. For live
+routing, one possible approximation is to apply prices estimated on an earlier batch.
 
 \paragraph{Mechanisms that move volume.}
 Four scenarios make the candidate's predicted mix differ from the incumbent's in different ways.
@@ -262,21 +267,16 @@ queues}: fifteen queues with Zipf-distributed base rates, where small queues hav
 Each scenario crosses four batch regimes: 2,000 or 300 cases with a fixed class mix, and 300 or 100
 cases whose class mix is redrawn for every batch from a Dirichlet distribution around the base
 rates. Every scenario uses 30 independently trained pairs of multinomial logistic models, released
-only after the candidate wins on an independent 2,000-case sample. Raw candidate queue shift ranges
-from \RegimeRawShiftMin\% to \RegimeRawShiftMax\% of cases.
+only after the candidate wins on an independent 2,000-case sample. These simulations illustrate
+the calculations on synthetic batches. The scenarios and their frequencies would have to be
+specified afresh for a particular deployment.
 
 \paragraph{Matching flips changes the comparison.}
-Figure~\ref{fig:regimes-frontier} shows every method in the 300-case fixed-mix regime. Matched on
-queue shift alone (blue), Queue Shift appears to dominate interpolation by a wide margin at small
-budgets. Its negative-flip rate shows why. At zero movement, where interpolation keeps the
-incumbent and has no flips, movement-only Queue Shift flips \QSZeroNFRMin--\QSZeroNFRMax\% of the
-cases the incumbent got right, at least \QSZeroNFRRawShareMin\% of the raw candidate's rate. Matched
-on both queue shift and expected negative flips (green), the realized negative-flip rate stays
-within \JointNFRGapMax{} points of interpolation's, and the true accuracy gain over interpolation is
-\JointQuarterGainMin--\JointQuarterGainMax{} points at $\alpha=0.25$ and
-\JointHalfGainMin--\JointHalfGainMax{} points at $\alpha=0.5$ across scenarios and batch regimes. At
-$\alpha=0$ the flip budget is zero and both methods keep the incumbent. This like-for-like gain is
-smaller than the movement-only gain, and it is the relevant one when an NFR target is binding.
+Figure~\ref{fig:regimes-frontier} compares methods in the simulated 300-case fixed-mix batches.
+At zero movement, the incumbent can still lose correct decisions to swaps. The blue curve
+allows those swaps without a flip limit. The green curve also caps expected negative flips at
+interpolation's level. The distance between the curves measures what that extra restriction
+costs in this simulation. The realized negative-flip rate can still differ between assignments.
 
 \begin{figure}[H]
   \centering
@@ -290,50 +290,46 @@ smaller than the movement-only gain, and it is the relevant one when an NFR targ
 \end{figure}
 
 \paragraph{What holding queue totals costs.}
-Table~\ref{tab:lock-cost} reports the accuracy lost by holding every queue total fixed, relative
-to deploying the raw candidate. The cost depends on the mechanism, not on the size of the update.
-When an update mostly reorders cases within a stable mix (the stable and specialist scenarios with
-fixed-mix batches), zero movement costs \LockReorderMin--\LockReorderMax{} points and keeps at least
-\LockReorderKeptMin\% of the update. When the update legitimately moves volume (confused pair and
-stale priors), it costs \LockVolumeMin--\LockVolumeMax{} points and keeps only
-\LockVolumeKeptMin--\LockVolumeKeptMax\%. Small, volatile batches raise the cost even for
-reordering updates, to \LockSmallMin--\LockSmallMax{} points, because the incumbent's totals on a
-small batch track noise as well as demand. The constraint is nearly free in the first case and a
-real tradeoff in the second, which is where a nonzero budget, chosen with the staffing plan, earns
-its keep. An earlier hypothesis that the matched-budget gain over interpolation grows with the raw
-candidate's queue shift is not supported (Figure~\ref{fig:mix-gap}); the mechanism matters
-more than the size of the shift.
+Table~\ref{tab:lock-cost} compares two assignments of the same simulated cases. In 300-case
+fixed-mix batches, keeping the incumbent's totals instead of using the raw candidate cost
+\StableLock{} percentage points of conditional expected accuracy on average in the stable
+scenario and \ConfusedLock{} in the confused-pair scenario. These averages use the probabilities
+that generated the labels. The solver sees only the model estimates. The simulations also let
+us check an earlier conjecture that the gain over interpolation rises with raw queue shift.
+Figure~\ref{fig:mix-gap} shows why raw shift alone is insufficient to predict that gain.
 
 \input{generated/regimes_lock_cost.tex}
 
 \paragraph{Prices versus exact assignment.}
-Proposition~2 suggests a cheaper rule: learn queue prices once on history and apply them case by
-case. Table~\ref{tab:offsets} compares this rule with exact per-batch assignment at interpolation's
-$\alpha=0.5$ budget. The prices are close to optimal for the movement they produce, falling short
-of the exact assignment at that movement by at most \OffsetsSuboptMax{} points anywhere in the
-design. But they do not control movement. At $\alpha=0.5$ they exceed the batch's budget in
-\OffsetsOverBudgetHalfMin--\OffsetsOverBudgetHalfMax\% of batches, and at zero movement they move
-\OffsetsOverZeroMin--\OffsetsOverZeroMax\% of cases. The overshoot is largest for small, volatile
-batches and many small queues. The practical division is therefore clear. Where a budget must hold
-in every batch, solve each batch exactly. Where routing is online or the budget is a soft average,
-prices from Queue Shift are a sound approximation, and the exact solver supplies them.
+The last two columns of Table~\ref{tab:offsets} answer different questions. How often would
+historical prices exceed the staffing budget? And if we let the exact solver use as much
+movement as those prices used, how would the two assignments compare? In the stable simulation
+with 300-case fixed-mix batches at $\alpha=0.5$, historical prices exceeded the budget in
+\StableBreaches\% of batches. At the movement they actually used, the mean difference in
+conditional expected accuracy (exact minus historical) was \StableGap{} percentage points.
+A small mean difference can coexist with frequent budget violations. The difference can also
+be negative because the solver optimizes estimated probabilities. These averages give no
+assurance about the next batch.
 
 \input{generated/regimes_offsets.tex}
 
 \section{What a deployment would validate}
 
-A practical rollout separates model release from batch assignment. First, compare the raw
-candidate with the incumbent on later labeled data and reject candidates that do not improve the
-chosen predictive criterion. Second, measure the raw candidate's queue shift and the cost of
-holding queue totals on replayed history; if both are small, the constraint is nearly free and
-the budget can be tight. Third, choose the two budgets: queue movement from the staffing plan, and
-expected negative flips from an existing NFR target or the interpolation point that meets it.
-Fourth, solve Equation~\ref{eq:assignment} on each planning batch. Finally, monitor queue loads,
-which hold by construction, and evaluate accuracy and negative flips when labels arrive.
+Replay the actual routing rule and the candidate on the same past cases, in the batches
+used for staffing. Use only information available when each decision was made. Estimate models
+and prices on earlier data. Choose budgets before looking at the outcomes of the evaluation
+batches. If the goal is to improve an existing update rule, use its movement and expected
+negative flips as the two limits. If the goal is to save capacity, lower the movement budget
+and compare with that rule at each feasible staffing level.
 
-The matched-budget guarantee needs no labels at assignment time, but its accuracy and flip
-interpretation needs useful probability scores on the cases the solver moves. Reliability plots
-restricted to moved cases, proper scoring rules, and out-of-time replay can check that condition.
+For each batch, record the extra slots the comparison rule requires minus the extra slots
+the proposed assignment requires. For hours, price the added cases in each queue by their
+average handling times. This measures added workload avoided. Converting it to payroll savings
+requires knowing what staffing would actually change. Record the predicted gain, then compare
+correct decisions and negative flips after labels arrive. Report the distribution across
+batches and each budget violation. Equal weight per batch answers a different question from
+equal weight per case when batches vary in size. For a proposed change in demand, redraw cases
+under that scenario and repeat the comparison. State what changed in the simulation.
 
 Three limitations matter before claims become broad. First, workload is priced by queue averages;
 case-specific handling times and skill constraints within a queue are outside the model. Second, the
@@ -344,14 +340,11 @@ the compatibility method the organization actually uses.
 
 \section{Conclusion}
 
-For routing classifiers, compatibility is partly an allocation problem. Negative flips protect
-individual decisions; queue shift protects the staffing plan. Queue Shift optimizes within both
-and, at the same movement and expected flips as any comparison assignment, has at least its
-expected accuracy under the candidate's probabilities. The flow optimum is a price rule, which
-gives online routing a principled approximation. The simulations locate where this matters. When
-an update reorders cases, holding queue totals is nearly free; when it moves volume, holding them
-is costly and the budget should be set together with staffing. The result is modest, exact, and
-testable.
+A classifier update can change many decisions without changing how many cases each team
+receives. The two budgets let a deployment team specify how much of each change it can accept.
+At the budgets of a feasible comparison rule, the optimized assignment scores at least as well
+under the supplied probabilities. What this buys in accuracy or staffing depends on the cases,
+the probability estimates, and the costs of the queues.
 
 \bibliographystyle{apalike}
 \bibliography{references}
@@ -391,7 +384,7 @@ Candidate updates pass the release gate in at least \ValidationMinAcceptance{} o
 
 As a mechanical check, an oracle experiment supplies the exact incumbent and candidate posteriors
 from the same stable Gaussian population. Figure~\ref{fig:oracle} and Table~\ref{tab:stable-update}
-show the full matched path. At zero movement, movement-only Queue Shift gains \ZeroMoveGain{}
+show the full matched path. In these simulations, at zero movement, movement-only Queue Shift gains \ZeroMoveGain{}
 points of realized accuracy over the incumbent but flips \ZeroMoveOperationalNFR{} of the cases
 the incumbent got right, where interpolation flips none. At $\alpha=0.2$, matched on both queue
 shift and expected flips, Queue Shift flips \LowAlphaJointNFR{} against interpolation's
@@ -414,8 +407,7 @@ shift and expected flips, Queue Shift flips \LowAlphaJointNFR{} against interpol
   \includegraphics[width=0.6\linewidth]{figures/regimes_mix_gap.pdf}
   \caption{Gain over interpolation at $\alpha=0.5$ against the raw candidate's queue shift. Each
   point is one scenario and batch regime (marker shape gives the scenario); bars are 95\% normal
-  intervals across trained pairs. The joint arm is not computed for 2,000-case batches. The gain
-  does not rise with the raw shift.}
+  intervals across trained pairs. The joint arm is not computed for 2,000-case batches. Each point averages simulated batches.}
   \label{fig:mix-gap}
 \end{figure}
 
