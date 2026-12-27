@@ -128,7 +128,8 @@ def replay(incumbent, comparison, candidate, labels):
         "slots_avoided": result["baseline_moved_load"] - result["joint_moved_load"],
         "predicted_gain_pp": result["joint_predicted_gain_pp"],
         "observed_gain_pp": result["joint_realized_gain_pp"],
-        "change_in_negative_flips": result["joint_nfr_count"] - result["baseline_nfr_count"],
+        "change_in_negative_flips": result["joint_nfr_count"]
+        - result["baseline_nfr_count"],
     }
 ```
 
@@ -139,8 +140,11 @@ them to queues 0, 1 and 0. The incumbent sends one ticket to each queue.
 comparison = np.eye(3)[[0, 1, 0]]
 for actual in ([0, 1, 2], [0, 1, 0]):
     row = replay(incumbent_labels, comparison, candidate_probability, np.array(actual))
-    print(row["slots_avoided"], round(row["predicted_gain_pp"], 1),
-          round(row["observed_gain_pp"], 1))
+    print(
+        row["slots_avoided"],
+        round(row["predicted_gain_pp"], 1),
+        round(row["observed_gain_pp"], 1),
+    )
 ```
 
 | Actual labels | Extra slots avoided | Predicted gain (points) | Observed gain (points) |
