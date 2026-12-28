@@ -364,10 +364,10 @@ This experiment stress-tests probability quality in the stable five-queue settin
 a multinomial logistic regression fitted on one signal block; the candidate is fitted on that block
 plus an independent innovation block. Scenarios vary historical sample size, innovation strength,
 and candidate-score temperature, which changes the scores used by the solver without changing hard
-predictions. Each scenario has 50 trained pairs released after an independent accuracy win, four
-300-case planning batches per pair, and uncertainty computed across pairs. The full design is in
-\texttt{validation\_plan.md}. Table~\ref{tab:estimated-validation} reports both Queue Shift arms.
-Candidate updates pass the release gate in at least \ValidationMinAcceptance{} of trained pairs.
+predictions. Of 50 trained pairs per scenario, 44 (\ValidationMinAcceptance{}) passed the independent
+accuracy test under weak innovation and all 50 passed in each other scenario. I average four
+300-case planning batches per accepted pair and compute uncertainty across accepted pairs.
+The full design is in \texttt{validation\_plan.md}. Table~\ref{tab:estimated-validation} reports both Queue Shift arms.
 
 \begin{figure}[H]
   \centering
