@@ -325,6 +325,7 @@ def test_mixed_integer_loads_preserve_a_single_case() -> None:
     ("prices", "budget", "allowed"),
     [
         ([1e9, 1e9], 999_999_999.5, 0),
+        ([2.0, 1.0], 1.99999999, 1),
         ([1e-7, 2e-7], 0.0, 0),
         ([1e-7, 2e-7], 3e-7, 1),
         ([0.0, 0.0], 0.0, 2),
@@ -341,3 +342,33 @@ def test_priced_capacity_across_units(prices, budget, allowed) -> None:
     )
     assert result.moved_load == allowed
     assert result.workload_shift <= budget
+
+
+@pytest.mark.parametrize(("budget", "allowed"), [(1.99999999, 1), (2.0, 2)])
+def test_combined_prices_limit_additions_to_distinct_queues(budget, allowed) -> None:
+    result = solve_assignment(
+        np.array([[0, 1, 1], [1, 0, 1]]),
+        np.array([2, 2]),
+        budget,
+        queue_costs=np.array([1.0, 1.0, 2.0]),
+    )
+    assert result.workload_shift == allowed
+    assert result.objective == 2 - allowed
+
+
+def test_near_integer_budget_never_returns_excess_work() -> None:
+    # HiGHS versions differ in whether they round the combined row up to 10.
+    n = 4
+    try:
+        result = solve_assignment(
+            1 - np.eye(n, n + 1),
+            np.full(n, n),
+            9.99999999,
+            queue_costs=np.arange(n + 1) + 1.0,
+        )
+    except RuntimeError as error:
+        if "violated the movement budget" not in str(error):
+            raise
+    else:
+        assert result.workload_shift <= 9.99999999
+        assert result.objective == 1.0

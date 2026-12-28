@@ -168,6 +168,15 @@ def _flow_problem(
     return csr_array(incidence[:-1]), supply[:-1], capacities, assignment, overflow_arcs
 
 
+def _case_capacity(budget: float, price: float, n_cases: int) -> int:
+    """Bound integer additions even when the solver tolerates a fractional excess."""
+    if price == 0:
+        return n_cases
+    # Allow a single rounding step at integer boundaries (e.g. 0.3 / 0.1).
+    ratio = float(budget) / float(price)
+    return int(min(nextafter(ratio, np.inf), n_cases))
+
+
 def solve_assignment(
     costs: np.ndarray,
     incumbent_labels: np.ndarray,
@@ -187,9 +196,9 @@ def solve_assignment(
     budget must be an integer, and the bound equals half the L1 distance between
     load vectors. ``queue_costs[k]`` prices one case in queue ``k``, for example in
     handle hours or money; unequal prices make the budget a side constraint solved
-    as an exact MILP. Uniform prices allow one floating-point rounding step
-    when converting the budget to a case count. The final workload check allows
-    relative slack of 2e-6 for solver tolerances, with no slack at zero.
+    as an exact MILP. Each price allows one floating-point rounding step
+    when converting the budget to a case count. If the rounded assignment exceeds
+    the budget beyond floating-point roundoff, the solver raises RuntimeError.
 
     ``flip_weights[i]`` is the cost of moving case ``i`` off its incumbent queue
     (see :func:`case_flip_weights`; default one per case). Either cap total weight at
@@ -247,12 +256,10 @@ def solve_assignment(
     # A common cost per case turns the budget into a case count on the overflow
     # edge. Unequal costs cannot be one capacity, so the edge is left open and a
     # weighted row bounds the added work instead.
-    if weighted_budget or unit_costs[0] == 0:
+    if weighted_budget:
         overflow_capacity = n_cases
     else:
-        # Allow a single rounding step at integer boundaries (e.g. 0.3 / 0.1).
-        ratio = float(move_budget) / float(unit_costs[0])
-        overflow_capacity = int(min(nextafter(ratio, np.inf), n_cases))
+        overflow_capacity = _case_capacity(move_budget, unit_costs[0], n_cases)
     incidence, supply, capacities, assignment, overflow_arcs = _flow_problem(
         n_cases, incumbent_loads, overflow_capacity
     )
@@ -271,15 +278,18 @@ def solve_assignment(
         side_rows.append((flip_row, -np.inf, float(flip_budget)))
     if weighted_budget:
         work_row = np.zeros((1, n_arcs))
-        # Forbid even one unaffordable addition before scaling. Measuring work
-        # in fractions of the budget keeps tiny prices above solver tolerances.
-        affordable = unit_costs <= move_budget
-        capacities[overflow_arcs] *= affordable
+        # A tiny budget violation can buy a whole extra case. Tighten each
+        # queue separately, then price their combined work in budget units.
+        limits = [_case_capacity(move_budget, price, n_cases) for price in unit_costs]
+        capacities[overflow_arcs] = np.minimum(capacities[overflow_arcs], limits)
+        affordable = capacities[overflow_arcs] > 0
+        # Parts per million make a solver tolerance of 1e-6 correspond to
+        # 1e-12 of the budget in the combined row.
         if move_budget > 0:
             work_row[0, overflow_arcs] = (
-                np.where(affordable, unit_costs, 0) / move_budget
+                np.where(affordable, unit_costs, 0) / move_budget * 1e6
             )
-        side_rows.append((work_row, -np.inf, 1.0))
+        side_rows.append((work_row, -np.inf, 1e6))
 
     if not side_rows:
         result = linprog(
@@ -292,6 +302,8 @@ def solve_assignment(
     else:
         integrality = np.zeros(n_arcs)
         integrality[assignment] = 1
+        if weighted_budget:
+            integrality[overflow_arcs] = 1
         result = milp(
             edge_costs,
             integrality=integrality,
@@ -327,8 +339,10 @@ def solve_assignment(
     loads = np.bincount(labels, minlength=n_queues)
     moved = queue_shift(loads, incumbent_loads)
     added_work = workload_shift(loads, incumbent_loads, unit_costs)
-    # Near-integral MILP values can misstate loads by up to 1e-6 per case.
-    if added_work > move_budget * (1.0 + 2e-6):
+    # Check actual integer loads independently of MILP feasibility tolerances.
+    # Only allow rounding in the nonnegative dot product and budget calculation.
+    rounding = 2 * (n_queues + 1) * np.finfo(float).eps
+    if added_work > move_budget * (1.0 + rounding):
         raise RuntimeError("solver violated the movement budget")
     weighted_flips = flip_load(labels, incumbent, weights)
     if flip_budget is not None and weighted_flips > flip_budget + flip_tolerance(
