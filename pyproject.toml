@@ -54,11 +54,21 @@ dev = [
 ]
 test = [
     "matplotlib>=3.10.7",
+    "pillow",
     "pandas>=2.2.3",
     "pytest>=8",
     "pytest-cov>=6",
     "scikit-learn>=1.7.1",
 ]
+
+[tool.uv.config-settings-package]
+# The paper writes vector PDFs. Its build needs no JPEG codec.
+pillow = { jpeg = "disable" }
+
+[tool.uv.sources]
+# Matplotlib needs Pillow. Use the upstream fix for GHSA-rr9w-vmjp-9cg9
+# until a patched wheel is available on PyPI.
+pillow = { url = "https://github.com/python-pillow/Pillow/archive/f1d7ae17507a9131ee5f7599dd045a6ef4d40e08.tar.gz" }
 
 [tool.ruff]
 line-length = 88

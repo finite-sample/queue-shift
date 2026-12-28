@@ -67,7 +67,7 @@ def workload_shift(
     one for cases, average handle hours for hours, average cost per case for money.
     Work removed from one queue earns no credit against work added to another,
     because staff are not interchangeable across queues. With unit costs this equals
-    :func:`queue_shift`.
+    :func:`queue_shift` up to floating-point rounding.
     """
     added = _added_loads(queue_loads, incumbent_loads)
     unit_costs = np.asarray(queue_costs, dtype=float)
@@ -187,7 +187,9 @@ def solve_assignment(
     budget must be an integer, and the bound equals half the L1 distance between
     load vectors. ``queue_costs[k]`` prices one case in queue ``k``, for example in
     handle hours or money; unequal prices make the budget a side constraint solved
-    as an exact MILP.
+    as an exact MILP. Uniform prices allow one floating-point rounding step
+    when converting the budget to a case count. The final workload check allows
+    relative slack of 2e-6 for solver tolerances, with no slack at zero.
 
     ``flip_weights[i]`` is the cost of moving case ``i`` off its incumbent queue
     (see :func:`case_flip_weights`; default one per case). Either cap total weight at
