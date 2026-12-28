@@ -8,12 +8,12 @@ sync:
 	uv sync --all-groups --all-extras
 
 format:
-	uv run ruff check --fix src experiments tests
-	uv run ruff format src experiments tests
+	uv run ruff check --fix .
+	uv run ruff format .
 
 lint:
-	uv run ruff check src experiments tests
-	uv run ruff format --check src experiments tests
+	uv run ruff check .
+	uv run ruff format --check .
 	uv run pyright
 	uvx --from pydoclint==0.9.1 pydoclint src/
 

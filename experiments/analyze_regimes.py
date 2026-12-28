@@ -6,6 +6,7 @@ import argparse
 from pathlib import Path
 
 import matplotlib as mpl
+import matplotlib.pyplot as plt
 import pandas as pd
 
 from experiments.plot_style import (
@@ -18,8 +19,6 @@ from experiments.plot_style import (
 )
 
 mpl.use("Agg")
-import matplotlib.pyplot as plt
-
 apply_plot_style(mpl)
 
 SCENARIO_ORDER = ("stable", "confused_pair", "stale_priors", "specialist_queues")
@@ -259,12 +258,12 @@ def write_offsets_table(summary: pd.DataFrame, path: Path) -> None:
         [
             r"\begin{table}[H]",
             r"\centering",
-            r"\caption{Historical queue prices versus exact per-batch assignment}",
+            r"\caption{Historical prices and exact assignment in the simulations}",
             r"\label{tab:offsets}",
             r"\scriptsize",
             r"\begin{tabular}{llrrrr}",
             r"\toprule",
-            r"Scenario & Batch & Budget & Overshoot & Over budget & Value gap \\",
+            r"Scenario & Batch & Budget & Excess shift & Over budget & Value gap \\",
             r" & & (\% cases) & (pp of cases) & (\% batches) & (pp) \\",
             r"\midrule",
             *rows,
@@ -275,9 +274,11 @@ def write_offsets_table(summary: pd.DataFrame, path: Path) -> None:
                 r"\footnotesize\emph{Note:} Budget is NFR interpolation's queue shift "
                 rf"at $\alpha={PRIMARY_ALPHA}$. Prices are learned once on a "
                 r"2,000-case history at the same interpolation weight and applied case "
-                r"by case. Overshoot is the prices' extra queue shift; value gap is the "
-                r"true-accuracy shortfall against the exact assignment at the "
-                r"movement the prices actually used."
+                r"by case. Excess shift is movement minus budget, including negative "
+                r"differences. Value gap is conditional expected accuracy of the exact "
+                r"assignment minus that of historical prices at the movement the "
+                r"prices used. Entries average batches within each fitted pair, "
+                r"then pairs within each row."
             ),
             r"\end{minipage}",
             r"\end{table}",
@@ -296,7 +297,8 @@ def write_lock_table(lock: pd.DataFrame, path: Path) -> None:
     table = table.sort_values(["scenario", "regime"])
     rows = [
         f"{SCENARIO_LABELS[row.scenario]} & {REGIME_LABELS[row.regime]} & "
-        f"{row.update_pp:.2f} & {row.cost_pp:.2f} [{row.cost_pp - 1.96 * row.cost_se:.2f}, "
+        f"{row.update_pp:.2f} & {row.cost_pp:.2f} "
+        f"[{row.cost_pp - 1.96 * row.cost_se:.2f}, "
         f"{row.cost_pp + 1.96 * row.cost_se:.2f}] & {100 * row.kept_share:.0f} \\\\"
         for row in table.itertuples(index=False)
     ]
@@ -304,7 +306,7 @@ def write_lock_table(lock: pd.DataFrame, path: Path) -> None:
         [
             r"\begin{table}[H]",
             r"\centering",
-            r"\caption{Cost of holding every incumbent queue total}",
+            r"\caption{Mean cost of holding incumbent queue totals in the simulations}",
             r"\label{tab:lock-cost}",
             r"\scriptsize",
             r"\begin{tabular}{llrrr}",
@@ -332,52 +334,18 @@ def write_lock_table(lock: pd.DataFrame, path: Path) -> None:
 
 
 def write_macros(summary: pd.DataFrame, lock: pd.DataFrame, path: Path) -> None:
-    """Write headline quantities for the manuscript."""
-    reorder = ("stable", "specialist_queues")
-    volume = ("confused_pair", "stale_priors")
-    fixed = ("large_stable", "medium_stable")
-    reorder_lock = lock[lock["scenario"].isin(reorder) & lock["regime"].isin(fixed)]
-    volume_lock = lock[lock["scenario"].isin(volume)]
-    small_lock = lock[
-        lock["scenario"].isin(reorder) & (lock["regime"] == "small_volatile")
+    """Illustrate two comparisons at the same batch size and fixed mix."""
+    fixed = lock[lock["regime"] == FRONTIER_REGIME].set_index("scenario")
+    example = summary[
+        (summary["scenario"] == "stable")
+        & (summary["regime"] == FRONTIER_REGIME)
+        & (summary["alpha"] == PRIMARY_ALPHA)
     ]
-    joint = summary.dropna(subset=["joint_true_gain_pp"])
-    joint_quarter = joint[joint["alpha"] == 0.25]
-    joint_half = joint[joint["alpha"] == PRIMARY_ALPHA]
-    interior = joint[(joint["alpha"] > 0) & (joint["alpha"] < 1)]
-    zero = summary[summary["alpha"] == 0.0]
-    raw = summary[summary["alpha"] == 1.0].set_index(["scenario", "regime"])
-    zero_ratio = (
-        zero.set_index(["scenario", "regime"])["operational_nfr"] / raw["baseline_nfr"]
-    )
-    half = summary[summary["alpha"] == PRIMARY_ALPHA]
     values = {
-        "RegimeRawShiftMin": f"{100 * half['raw_move_share'].min():.0f}",
-        "RegimeRawShiftMax": f"{100 * half['raw_move_share'].max():.0f}",
-        "LockReorderMin": f"{reorder_lock['cost_pp'].min():.1f}",
-        "LockReorderMax": f"{reorder_lock['cost_pp'].max():.1f}",
-        "LockReorderKeptMin": f"{100 * reorder_lock['kept_share'].min():.0f}",
-        "LockVolumeMin": f"{volume_lock['cost_pp'].min():.1f}",
-        "LockVolumeMax": f"{volume_lock['cost_pp'].max():.1f}",
-        "LockVolumeKeptMin": f"{100 * volume_lock['kept_share'].min():.0f}",
-        "LockVolumeKeptMax": f"{100 * volume_lock['kept_share'].max():.0f}",
-        "LockSmallMin": f"{small_lock['cost_pp'].min():.1f}",
-        "LockSmallMax": f"{small_lock['cost_pp'].max():.1f}",
-        "QSZeroNFRMin": f"{100 * zero['operational_nfr'].min():.0f}",
-        "QSZeroNFRMax": f"{100 * zero['operational_nfr'].max():.0f}",
-        "QSZeroNFRRawShareMin": f"{100 * zero_ratio.min():.0f}",
-        "JointQuarterGainMin": f"{joint_quarter['joint_true_gain_pp'].min():.1f}",
-        "JointQuarterGainMax": f"{joint_quarter['joint_true_gain_pp'].max():.1f}",
-        "JointHalfGainMin": f"{joint_half['joint_true_gain_pp'].min():.1f}",
-        "JointHalfGainMax": f"{joint_half['joint_true_gain_pp'].max():.1f}",
-        "JointNFRGapMax": (
-            f"{100 * (interior['joint_nfr'] - interior['baseline_nfr']).max():.1f}"
-        ),
-        "OffsetsOverZeroMin": (f"{zero['offsets_overshoot_pp'].min():.1f}"),
-        "OffsetsOverZeroMax": f"{zero['offsets_overshoot_pp'].max():.1f}",
-        "OffsetsOverBudgetHalfMin": f"{100 * half['offsets_over_budget'].min():.0f}",
-        "OffsetsOverBudgetHalfMax": f"{100 * half['offsets_over_budget'].max():.0f}",
-        "OffsetsSuboptMax": (f"{summary['offsets_suboptimality_pp'].max():.1f}"),
+        "StableLock": f"{fixed.loc['stable', 'cost_pp']:.2f}",
+        "ConfusedLock": f"{fixed.loc['confused_pair', 'cost_pp']:.2f}",
+        "StableBreaches": f"{100 * example['offsets_over_budget'].item():.0f}",
+        "StableGap": f"{example['offsets_suboptimality_pp'].item():.2f}",
     }
     content = "".join(
         f"\\newcommand{{\\{name}}}{{{value}}}\n" for name, value in values.items()

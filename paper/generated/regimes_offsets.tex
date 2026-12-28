@@ -1,11 +1,11 @@
 \begin{table}[H]
 \centering
-\caption{Historical queue prices versus exact per-batch assignment}
+\caption{Historical prices and exact assignment in the simulations}
 \label{tab:offsets}
 \scriptsize
 \begin{tabular}{llrrrr}
 \toprule
-Scenario & Batch & Budget & Overshoot & Over budget & Value gap \\
+Scenario & Batch & Budget & Excess shift & Over budget & Value gap \\
  & & (\% cases) & (pp of cases) & (\% batches) & (pp) \\
 \midrule
 Stable & 2,000, fixed mix & 3.2 & 0.72 & 77 & 0.03 \\
@@ -27,6 +27,6 @@ Stale priors & 100, volatile mix & 14.3 & 1.54 & 62 & 0.01 \\
 \bottomrule
 \end{tabular}
 \begin{minipage}{0.96\linewidth}
-\footnotesize\emph{Note:} Budget is NFR interpolation's queue shift at $\alpha=0.5$. Prices are learned once on a 2,000-case history at the same interpolation weight and applied case by case. Overshoot is the prices' extra queue shift; value gap is the true-accuracy shortfall against the exact assignment at the movement the prices actually used.
+\footnotesize\emph{Note:} Budget is NFR interpolation's queue shift at $\alpha=0.5$. Prices are learned once on a 2,000-case history at the same interpolation weight and applied case by case. Excess shift is movement minus budget, including negative differences. Value gap is conditional expected accuracy of the exact assignment minus that of historical prices at the movement the prices used. Entries average batches within each fitted pair, then pairs within each row.
 \end{minipage}
 \end{table}
