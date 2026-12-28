@@ -299,3 +299,76 @@ def test_invalid_inputs_fail_loudly(
 ) -> None:
     with pytest.raises(ValueError, match=r"must|finite"):
         solve_assignment(costs, incumbent, budget, **options)
+
+
+def test_unsigned_loads_count_only_increases() -> None:
+    current = np.array([1, 0], dtype=np.uint8)
+    incumbent = np.array([0, 1], dtype=np.uint8)
+    assert queue_shift(current, incumbent) == 1
+    assert workload_shift(current, incumbent, np.array([2, 5])) == 2
+
+
+def test_load_totals_do_not_wrap() -> None:
+    current = np.array([2**63, 2**63], dtype=np.uint64)
+    with pytest.raises(ValueError, match="same total"):
+        queue_shift(current, np.zeros_like(current))
+
+
+def test_mixed_integer_loads_preserve_a_single_case() -> None:
+    current = np.array([2**60 + 1, 0], dtype=np.uint64)
+    incumbent = np.array([2**60, 1], dtype=np.int64)
+    assert queue_shift(current, incumbent) == 1
+    assert workload_shift(current, incumbent, np.ones(2)) == 1
+
+
+@pytest.mark.parametrize(
+    ("prices", "budget", "allowed"),
+    [
+        ([1e9, 1e9], 999_999_999.5, 0),
+        ([2.0, 1.0], 1.99999999, 1),
+        ([1e-7, 2e-7], 0.0, 0),
+        ([1e-7, 2e-7], 3e-7, 1),
+        ([0.0, 0.0], 0.0, 2),
+        ([1.0, 0.0], 0.0, 2),
+        ([0.5, 0.5], 0.75, 1),
+    ],
+)
+def test_priced_capacity_across_units(prices, budget, allowed) -> None:
+    result = solve_assignment(
+        np.array([[1, 0], [1, 0]]),
+        np.array([0, 0]),
+        budget,
+        queue_costs=np.array(prices),
+    )
+    assert result.moved_load == allowed
+    assert result.workload_shift <= budget
+
+
+@pytest.mark.parametrize(("budget", "allowed"), [(1.99999999, 1), (2.0, 2)])
+def test_combined_prices_limit_additions_to_distinct_queues(budget, allowed) -> None:
+    result = solve_assignment(
+        np.array([[0, 1, 1], [1, 0, 1]]),
+        np.array([2, 2]),
+        budget,
+        queue_costs=np.array([1.0, 1.0, 2.0]),
+    )
+    assert result.workload_shift == allowed
+    assert result.objective == 2 - allowed
+
+
+def test_near_integer_budget_never_returns_excess_work() -> None:
+    # HiGHS versions differ in whether they round the combined row up to 10.
+    n = 4
+    try:
+        result = solve_assignment(
+            1 - np.eye(n, n + 1),
+            np.full(n, n),
+            9.99999999,
+            queue_costs=np.arange(n + 1) + 1.0,
+        )
+    except RuntimeError as error:
+        if "violated the movement budget" not in str(error):
+            raise
+    else:
+        assert result.workload_shift <= 9.99999999
+        assert result.objective == 1.0
