@@ -299,3 +299,45 @@ def test_invalid_inputs_fail_loudly(
 ) -> None:
     with pytest.raises(ValueError, match=r"must|finite"):
         solve_assignment(costs, incumbent, budget, **options)
+
+
+def test_unsigned_loads_count_only_increases() -> None:
+    current = np.array([1, 0], dtype=np.uint8)
+    incumbent = np.array([0, 1], dtype=np.uint8)
+    assert queue_shift(current, incumbent) == 1
+    assert workload_shift(current, incumbent, np.array([2, 5])) == 2
+
+
+def test_load_totals_do_not_wrap() -> None:
+    current = np.array([2**63, 2**63], dtype=np.uint64)
+    with pytest.raises(ValueError, match="same total"):
+        queue_shift(current, np.zeros_like(current))
+
+
+def test_mixed_integer_loads_preserve_a_single_case() -> None:
+    current = np.array([2**60 + 1, 0], dtype=np.uint64)
+    incumbent = np.array([2**60, 1], dtype=np.int64)
+    assert queue_shift(current, incumbent) == 1
+    assert workload_shift(current, incumbent, np.ones(2)) == 1
+
+
+@pytest.mark.parametrize(
+    ("prices", "budget", "allowed"),
+    [
+        ([1e9, 1e9], 999_999_999.5, 0),
+        ([1e-7, 2e-7], 0.0, 0),
+        ([1e-7, 2e-7], 3e-7, 1),
+        ([0.0, 0.0], 0.0, 2),
+        ([1.0, 0.0], 0.0, 2),
+        ([0.5, 0.5], 0.75, 1),
+    ],
+)
+def test_priced_capacity_across_units(prices, budget, allowed) -> None:
+    result = solve_assignment(
+        np.array([[1, 0], [1, 0]]),
+        np.array([0, 0]),
+        budget,
+        queue_costs=np.array(prices),
+    )
+    assert result.moved_load == allowed
+    assert result.workload_shift <= budget

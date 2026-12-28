@@ -9,6 +9,7 @@ constraint that can break integrality, so that mode is solved as an exact MILP.
 """
 
 from dataclasses import dataclass
+from math import nextafter
 from typing import Literal
 
 import numpy as np
@@ -30,8 +31,8 @@ class AssignmentResult:
     queue_prices: np.ndarray | None
 
 
-def queue_shift(queue_loads: np.ndarray, incumbent_loads: np.ndarray) -> int:
-    """Return the workload moved between two integer queue-load vectors."""
+def _added_loads(queue_loads: np.ndarray, incumbent_loads: np.ndarray) -> list[int]:
+    """Return the additional cases required in each queue."""
     current = np.asarray(queue_loads)
     incumbent = np.asarray(incumbent_loads)
     if current.ndim != 1 or incumbent.ndim != 1 or current.shape != incumbent.shape:
@@ -44,9 +45,17 @@ def queue_shift(queue_loads: np.ndarray, incumbent_loads: np.ndarray) -> int:
         raise ValueError("incumbent loads must be integers")
     if np.any(current < 0) or np.any(incumbent < 0):
         raise ValueError("queue loads must be nonnegative")
-    if int(current.sum()) != int(incumbent.sum()):
+    # Python integers prevent unsigned wraparound and mixed uint64/int64
+    # promotion to float, which can erase one-case changes in large counts.
+    changes = [int(x) - int(y) for x, y in zip(current, incumbent, strict=True)]
+    if sum(changes) != 0:
         raise ValueError("queue-load vectors must have the same total")
-    return int(np.abs(current - incumbent).sum() // 2)
+    return [max(change, 0) for change in changes]
+
+
+def queue_shift(queue_loads: np.ndarray, incumbent_loads: np.ndarray) -> int:
+    """Return the workload moved between two integer queue-load vectors."""
+    return sum(_added_loads(queue_loads, incumbent_loads))
 
 
 def workload_shift(
@@ -60,11 +69,10 @@ def workload_shift(
     because staff are not interchangeable across queues. With unit costs this equals
     :func:`queue_shift`.
     """
-    queue_shift(queue_loads, incumbent_loads)
+    added = _added_loads(queue_loads, incumbent_loads)
     unit_costs = np.asarray(queue_costs, dtype=float)
     if unit_costs.shape != np.shape(queue_loads):
         raise ValueError("queue_costs must contain one cost per queue")
-    added = np.maximum(np.asarray(queue_loads) - np.asarray(incumbent_loads), 0)
     return float(unit_costs @ added)
 
 
@@ -240,7 +248,9 @@ def solve_assignment(
     if weighted_budget or unit_costs[0] == 0:
         overflow_capacity = n_cases
     else:
-        overflow_capacity = min(int(move_budget / unit_costs[0] + 1e-9), n_cases)
+        # Allow a single rounding step at integer boundaries (e.g. 0.3 / 0.1).
+        ratio = float(move_budget) / float(unit_costs[0])
+        overflow_capacity = int(min(nextafter(ratio, np.inf), n_cases))
     incidence, supply, capacities, assignment, overflow_arcs = _flow_problem(
         n_cases, incumbent_loads, overflow_capacity
     )
@@ -259,8 +269,15 @@ def solve_assignment(
         side_rows.append((flip_row, -np.inf, float(flip_budget)))
     if weighted_budget:
         work_row = np.zeros((1, n_arcs))
-        work_row[0, overflow_arcs] = unit_costs
-        side_rows.append((work_row, -np.inf, float(move_budget)))
+        # Forbid even one unaffordable addition before scaling. Measuring work
+        # in fractions of the budget keeps tiny prices above solver tolerances.
+        affordable = unit_costs <= move_budget
+        capacities[overflow_arcs] *= affordable
+        if move_budget > 0:
+            work_row[0, overflow_arcs] = (
+                np.where(affordable, unit_costs, 0) / move_budget
+            )
+        side_rows.append((work_row, -np.inf, 1.0))
 
     if not side_rows:
         result = linprog(
@@ -309,7 +326,7 @@ def solve_assignment(
     moved = queue_shift(loads, incumbent_loads)
     added_work = workload_shift(loads, incumbent_loads, unit_costs)
     # Near-integral MILP values can misstate loads by up to 1e-6 per case.
-    if added_work > move_budget + 2e-6 * (1.0 + n_cases * float(unit_costs.max())):
+    if added_work > move_budget * (1.0 + 2e-6):
         raise RuntimeError("solver violated the movement budget")
     weighted_flips = flip_load(labels, incumbent, weights)
     if flip_budget is not None and weighted_flips > flip_budget + flip_tolerance(
