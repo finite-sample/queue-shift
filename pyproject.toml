@@ -23,15 +23,15 @@ classifiers = [
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
 ]
 dependencies = [
-    "numpy>=2.1.0",
+    "numpy>=2.3.2",
     "scipy>=1.17.1",
 ]
 
 [project.optional-dependencies]
 experiments = [
     "matplotlib>=3.10.7",
-    "pandas>=2.2.3",
-    "scikit-learn>=1.7.1",
+    "pandas>=2.3.3",
+    "scikit-learn>=1.7.2",
 ]
 
 [project.urls]
