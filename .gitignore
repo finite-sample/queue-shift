@@ -13,3 +13,7 @@ paper/*.bbl
 paper/*.blg
 paper/*.log
 paper/*.out
+
+docs/generated/
+docs/_build/
+_site/
