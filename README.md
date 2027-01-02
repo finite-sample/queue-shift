@@ -1,5 +1,7 @@
 # queue shift: update your classifier without overwhelming your queues
 
+<!-- SPHINX-START -->
+
 Classifier updates should respect the cost they actually create. When predictions route cases to
 specialized queues, that cost is the change in queue totals, not the number of individual
 predictions that change.
@@ -19,7 +21,7 @@ queues. Learned queue prices nearly match exact assignment in accuracy but miss 
 in most batches.
 
 Read the current manuscript: [Queue Shift: Updating Classifiers Under a Staffing
-Budget](paper/main.pdf).
+Budget](https://github.com/finite-sample/queue-shift/blob/main/paper/main.pdf).
 
 ## Install
 
