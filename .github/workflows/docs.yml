@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   docs:
-    uses: gojiplus/py-canon/.github/workflows/reusable-docs.yml@b8c7f905422cd62ec526152493f1053f7b16ac14 # v1
+    uses: gojiplus/py-canon/.github/workflows/reusable-docs.yml@aa15b62b5f935e0b280c8b96e53c2068eb8ef08b # v1
     permissions:
       contents: read
       pages: write
