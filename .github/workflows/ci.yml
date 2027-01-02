@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   package:
-    uses: gojiplus/py-canon/.github/workflows/reusable-ci.yml@aa15b62b5f935e0b280c8b96e53c2068eb8ef08b # v1
+    uses: gojiplus/py-canon/.github/workflows/reusable-ci.yml@3852224a8722ebe8b20ba82e65e98ac50abb8aa2 # v1
     with:
       python-versions: '["3.14", "3.15"]'
       wheel-import: queue_shift
